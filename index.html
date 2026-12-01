@@ -358,43 +358,75 @@
     el.parentElement.classList.toggle('open');
   }
 
-  // === НАСТРОЙКИ TELEGRAM ===
-  const TG_TOKEN = '9015169181:AAGcKrXK9HIN_dydTwGrbmSvw3y60pglt24';   
-  const TG_CHAT_ID = '6993520689';     
+  // === НАСТРОЙКИ TELEGRAM ===   
+   // === НАСТРОЙКИ ===
+  const TG_CHAT_ID = '6993520689'; 
+  // ВАЖНО: Вставьте сюда ссылку на ваш Cloudflare Worker! 
+  // Она выглядит примерно так: https://sodashop-proxy.ваш-ник.workers.dev/sendMessage
+  const WORKER_URL = 'sodashop-proxy.jimetraartemij.workers.dev'; 
 
-  function sendToTelegram(data) {
+  async function sendToTelegram(data) {
     const text = `🔔 Новая заявка sodashop!\n` +
                  `Имя: ${data.name}\n` +
                  `Телефон: ${data.phone}\n` +
                  `Количество: ${data.quantity}\n` +
                  `Способ: ${data.delivery}\n` +
                  `Комментарий: ${data.comment}`;
-    fetch(`https://api.telegram.org/bot${TG_TOKEN}/sendMessage`, {
-      method: 'POST',
-      headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({ chat_id: TG_CHAT_ID, text: text })
-    }).catch(err => console.error('Ошибка отправки в Telegram:', err));
+
+    try {
+      // Отправляем запрос в Cloudflare Worker
+      const response = await fetch(WORKER_URL, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ 
+          chat_id: TG_CHAT_ID, 
+          text: text 
+        })
+      });
+
+      if (!response.ok) {
+        throw new Error('Ошибка на стороне сервера');
+      }
+      
+      return true; // Успех
+    } catch (err) {
+      console.error('Ошибка отправки заявки:', err);
+      return false; // Ошибка
+    }
   }
 
-  function sendOrder(e) {
+  async function sendOrder(e) {
     e.preventDefault();
     const form = document.getElementById('orderForm');
+    
+    // Собираем данные
     const data = {
-      name: form.name.value,
-      phone: form.phone.value,
-      quantity: form.quantity.value, // Теперь забирает значение из input
-      delivery: form.delivery.value,
-      comment: form.comment.value
+      name: form.elements.name.value,
+      phone: form.elements.phone.value,
+      quantity: form.elements.quantity.value,
+      delivery: form.elements.delivery.value,
+      comment: form.elements.comment.value
     };
-    console.log('Заявка:', data);
+    
+    console.log('Отправляем заявку:', data);
 
-    sendToTelegram(data);
+    // Ждем результата отправки
+    const isSent = await sendToTelegram(data);
 
-    document.getElementById('successMsg').classList.add('show');
-    form.reset();
-    document.getElementById('successMsg').scrollIntoView({behavior:'smooth', block:'center'});
+    if (isSent) {
+      // Если всё ок — показываем успех
+      document.getElementById('successMsg').classList.add('show');
+      form.reset();
+      document.getElementById('successMsg').scrollIntoView({behavior:'smooth', block:'center'});
+    } else {
+      // Если ошибка — сообщаем пользователю
+      alert('Произошла ошибка при отправке. Пожалуйста, позвоните нам напрямую: +7 901 313-38-18');
+    }
+    
     return false;
-  }
+  }   
+
+
 </script>
 
 </body>
